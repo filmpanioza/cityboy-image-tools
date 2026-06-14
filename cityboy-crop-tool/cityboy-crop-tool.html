@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f1eb" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="CITYBOY Tools" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <title>CITYBOY Crop Tool</title>
+    <style>
+      :root {
+        --bg: #f4f1eb;
+        --panel: #fff;
+        --ink: #171717;
+        --muted: #6f6b63;
+        --line: #ded8cf;
+        --green: #0f5f3b;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        height: 100vh;
+        background: var(--bg);
+        color: var(--ink);
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        overflow: hidden;
+      }
+      button, .file-picker, .tool-link {
+        border: 1px solid var(--line);
+        background: #fff;
+        color: var(--ink);
+        border-radius: 6px;
+        min-height: 36px;
+        padding: 8px 12px;
+        font-weight: 700;
+        cursor: pointer;
+        text-align: center;
+        text-decoration: none;
+      }
+      button:hover, .file-picker:hover, .tool-link:hover { border-color: var(--green); }
+      input[type="file"] { display: none; }
+      .sidebar {
+        border-right: 1px solid var(--line);
+        background: #fbfaf7;
+        height: 100vh;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        overflow: hidden;
+      }
+      .brand {
+        z-index: 2;
+        background: #fbfaf7;
+        border-bottom: 1px solid var(--line);
+        padding: 16px;
+        display: grid;
+        gap: 10px;
+      }
+      h1 { font-size: 17px; line-height: 1.1; margin: 0 0 4px; }
+      p { margin: 0; color: var(--muted); font-size: 13px; }
+      .thumbs {
+        min-height: 0;
+        overflow-y: auto;
+        padding: 12px;
+        display: grid;
+        align-content: start;
+        gap: 10px;
+      }
+      .thumb {
+        display: grid;
+        grid-template-columns: 68px 1fr;
+        gap: 10px;
+        align-items: center;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 8px;
+        text-align: left;
+      }
+      .thumb.active {
+        border-color: var(--green);
+        box-shadow: 0 0 0 2px rgba(15, 95, 59, 0.14);
+      }
+      .thumb img {
+        width: 68px;
+        height: 68px;
+        object-fit: cover;
+        border-radius: 4px;
+        background: #fff;
+      }
+      .thumb span { font-size: 12px; line-height: 1.25; word-break: break-word; }
+      .workspace {
+        min-width: 0;
+        height: 100vh;
+        min-height: 0;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        position: relative;
+        overflow: hidden;
+      }
+      .toolbar {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--line);
+        display: grid;
+        grid-template-columns: minmax(220px, 0.45fr) 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      .file-info { display: grid; gap: 3px; min-width: 0; }
+      .file-info strong {
+        font-size: 15px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .file-info span { color: var(--muted); font-size: 13px; }
+      .actions {
+        display: grid;
+        gap: 10px;
+        justify-items: end;
+      }
+      .quick-actions,
+      .advanced-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      .advanced-actions {
+        justify-self: end;
+        max-width: 100%;
+      }
+      .advanced-actions summary {
+        list-style: none;
+        user-select: none;
+      }
+      .advanced-actions summary::-webkit-details-marker {
+        display: none;
+      }
+      .advanced-actions summary button {
+        pointer-events: none;
+      }
+      .advanced-actions[open] .advanced-grid {
+        margin-top: 8px;
+      }
+      #export, #exportAll, #exportAllCrop {
+        background: var(--green);
+        border-color: var(--green);
+        color: #fff;
+      }
+      .stage-wrap {
+        min-height: 0;
+        display: grid;
+        place-items: center;
+        padding: 18px;
+        overflow: hidden;
+      }
+      canvas {
+        width: min(calc((100vh - 130px) * 0.8), calc(100vw - 370px));
+        max-width: calc(100% - 36px);
+        max-height: calc(100% - 36px);
+        aspect-ratio: 4 / 5;
+        height: auto;
+        background: #fff;
+        box-shadow: 0 18px 44px rgba(45, 37, 26, 0.18);
+        cursor: grab;
+      }
+      canvas:active { cursor: grabbing; }
+      .controls {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        z-index: 10;
+        width: min(420px, calc(100% - 36px));
+        max-height: calc(100vh - 150px);
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 14px;
+        background: rgba(251, 250, 247, 0.96);
+        box-shadow: 0 18px 44px rgba(45, 37, 26, 0.2);
+        display: none;
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+      .controls.open { display: grid; }
+      .controls label {
+        display: grid;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+      }
+      input[type="range"] { width: 100%; accent-color: var(--green); }
+      select, input[type="color"] {
+        width: 100%;
+        min-height: 34px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+      }
+      @media (max-width: 860px) {
+        body {
+          grid-template-columns: 1fr;
+          grid-template-rows: auto minmax(0, 1fr);
+        }
+        .sidebar {
+          height: 230px;
+          min-height: 0;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+        .thumbs {
+          grid-auto-flow: column;
+          grid-auto-columns: 220px;
+          overflow-x: auto;
+          overflow-y: hidden;
+        }
+        .workspace {
+          height: auto;
+          min-height: 0;
+        }
+        canvas { width: min(86vw, 520px); }
+        .toolbar { grid-template-columns: 1fr; }
+        .controls {
+          left: 12px;
+          right: 12px;
+          bottom: 12px;
+          width: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div>
+          <h1>CITYBOY Crop Tool</h1>
+          <p>เลือกภาพหรือทั้งโฟลเดอร์ แล้ว crop เองเป็น 4:5</p>
+        </div>
+        <label class="file-picker">
+          Load Images
+          <input id="files" type="file" accept="image/*" multiple />
+        </label>
+        <label class="file-picker">
+          Load Folder
+          <input id="folder" type="file" accept="image/*" multiple webkitdirectory />
+        </label>
+        <a class="tool-link" href="../cityboy-grid-tool/cityboy-grid-tool.html">Open Grid Tool</a>
+      </div>
+      <div id="thumbs" class="thumbs"></div>
+    </aside>
+
+    <main class="workspace">
+      <header class="toolbar">
+        <div class="file-info">
+          <strong id="fileName">No image</strong>
+          <span id="status">Load images from source folder to start.</span>
+        </div>
+        <div class="actions">
+          <div class="quick-actions">
+            <button id="smartCrop">Smart Crop</button>
+            <button id="fit">Fit</button>
+            <button id="fill">Fill</button>
+            <button id="blurFill">Blur Fill</button>
+            <button id="autoBoard">Auto Board</button>
+            <button id="prev">Prev</button>
+            <button id="next">Next</button>
+            <button id="toggleControls" type="button">Adjust</button>
+            <button id="exportAllCrop">Download All Crop ZIP</button>
+            <button id="export">Download Current</button>
+          </div>
+          <details class="advanced-actions">
+            <summary><button type="button">More Tools</button></summary>
+            <div class="advanced-grid">
+              <button id="centerCrop">Center</button>
+              <button id="topBodyCrop">Top Body</button>
+              <button id="productFit">Product Fit</button>
+              <button id="leftFocus">Left</button>
+              <button id="rightFocus">Right</button>
+              <button id="solidFill">Solid Fill</button>
+              <button id="cropMode">Crop Mode</button>
+              <button id="boardMode">Board Mode</button>
+              <button id="boardBringFront">Front</button>
+              <button id="boardSendBack">Back</button>
+              <button id="saveAs">Save Current</button>
+              <button id="saveAllCrop">Save All Crop</button>
+              <button id="saveAll">Save All Fit</button>
+              <button id="exportAll">Download All Fit ZIP</button>
+            </div>
+          </details>
+        </div>
+      </header>
+
+      <section class="stage-wrap">
+        <canvas id="stage" width="1080" height="1350"></canvas>
+      </section>
+
+      <footer id="controlsPanel" class="controls">
+        <label>Zoom <input id="zoom" type="range" min="0.1" max="4" step="0.001" value="1" /></label>
+        <label>X <input id="offsetX" type="range" min="-3000" max="3000" step="1" value="0" /></label>
+        <label>Y <input id="offsetY" type="range" min="-3000" max="3000" step="1" value="0" /></label>
+        <label>
+          Fill Color
+          <input id="fillColor" type="color" value="#ffffff" />
+        </label>
+        <label>Item Size <input id="itemSize" type="range" min="0.2" max="2.5" step="0.01" value="1" /></label>
+      </footer>
+    </main>
+
+    <script>
+      const canvas = document.querySelector("#stage");
+      const ctx = canvas.getContext("2d");
+      const thumbsEl = document.querySelector("#thumbs");
+      const fileNameEl = document.querySelector("#fileName");
+      const statusEl = document.querySelector("#status");
+      const zoomInput = document.querySelector("#zoom");
+      const xInput = document.querySelector("#offsetX");
+      const yInput = document.querySelector("#offsetY");
+      const fillColorInput = document.querySelector("#fillColor");
+      const itemSizeInput = document.querySelector("#itemSize");
+      const controlsPanel = document.querySelector("#controlsPanel");
+      const toggleControlsButton = document.querySelector("#toggleControls");
+      const EXPORT_SCALE = 2;
+      const EXPORT_QUALITY = 0.98;
+
+      const state = {
+        images: [],
+        index: 0,
+        img: null,
+        scale: 1,
+        minFit: 1,
+        minFill: 1,
+        x: 0,
+        y: 0,
+        dragging: false,
+        dragStart: null,
+        renderMode: "crop",
+        toolMode: "crop",
+        boardItems: [],
+        selectedBoardIndex: -1,
+        cropSettings: {},
+        loadRequestId: 0,
+      };
+
+      function drawBlank() {
+        ctx.fillStyle = state.renderMode === "solidFill" ? fillColorInput.value : "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      function draw() {
+        drawBlank();
+        if (state.toolMode === "board") {
+          drawBoard();
+          return;
+        }
+        if (!state.img) return;
+
+        if (state.renderMode === "blurFill") {
+          const bgScale = Math.max(canvas.width / state.img.naturalWidth, canvas.height / state.img.naturalHeight);
+          const bgW = state.img.naturalWidth * bgScale;
+          const bgH = state.img.naturalHeight * bgScale;
+          const bgX = (canvas.width - bgW) / 2;
+          const bgY = (canvas.height - bgH) / 2;
+          ctx.save();
+          ctx.filter = "blur(28px)";
+          ctx.drawImage(state.img, bgX - 36, bgY - 36, bgW + 72, bgH + 72);
+          ctx.restore();
+          ctx.fillStyle = "rgba(255,255,255,0.18)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        const w = state.img.naturalWidth * state.scale;
+        const h = state.img.naturalHeight * state.scale;
+        ctx.drawImage(state.img, state.x, state.y, w, h);
+      }
+
+      function drawBoard() {
+        state.boardItems.forEach((item, index) => {
+          ctx.drawImage(item.img, item.x, item.y, item.w, item.h);
+          if (index === state.selectedBoardIndex) {
+            ctx.save();
+            ctx.strokeStyle = "#0f5f3b";
+            ctx.lineWidth = 4;
+            ctx.setLineDash([14, 8]);
+            ctx.strokeRect(item.x, item.y, item.w, item.h);
+            ctx.restore();
+          }
+        });
+      }
+
+      function setStatus(text) {
+        statusEl.textContent = text;
+      }
+
+      function computeScales(img) {
+        state.minFit = Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+        state.minFill = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+      }
+
+      function imageKey(index = state.index) {
+        return state.images[index]?.name || String(index);
+      }
+
+      function visibleRenderMode() {
+        if (state.renderMode === "crop" && state.scale < state.minFill - 0.0001) return "solidFill";
+        return state.renderMode;
+      }
+
+      function saveCurrentCropSettings() {
+        if (!state.img || !state.images.length || state.toolMode !== "crop") return;
+        state.cropSettings[imageKey()] = {
+          x: state.x,
+          y: state.y,
+          scale: state.scale,
+          renderMode: visibleRenderMode(),
+        };
+      }
+
+      function applySavedCropSettings(index) {
+        const saved = state.cropSettings[imageKey(index)];
+        if (!saved) {
+          centerImage(state.minFill);
+          return;
+        }
+        state.scale = saved.scale;
+        state.x = saved.x;
+        state.y = saved.y;
+        state.renderMode = saved.renderMode || "crop";
+        clampToFrame({ allowPadding: state.renderMode === "blurFill" || state.renderMode === "solidFill" });
+        syncControls();
+        draw();
+      }
+
+      function syncControls() {
+        if (state.toolMode === "board") {
+          const item = state.boardItems[state.selectedBoardIndex];
+          if (item) itemSizeInput.value = String(item.scale || 1);
+          return;
+        }
+        zoomInput.min = String(Math.max(0.05, state.minFit * 0.65));
+        zoomInput.max = String(Math.max(state.minFill * 3, state.scale * 1.3, 4));
+        zoomInput.value = String(state.scale);
+        xInput.value = String(Math.round(state.x));
+        yInput.value = String(Math.round(state.y));
+      }
+
+      function centerImage(scale) {
+        state.scale = scale;
+        state.x = (canvas.width - state.img.naturalWidth * state.scale) / 2;
+        state.y = (canvas.height - state.img.naturalHeight * state.scale) / 2;
+        syncControls();
+        draw();
+        saveCurrentCropSettings();
+      }
+
+      function applyRenderMode(mode) {
+        if (!state.img) return;
+        state.toolMode = "crop";
+        state.renderMode = mode;
+
+        if (mode === "blurFill" || mode === "solidFill") {
+          centerImage(state.minFit);
+          setStatus(`Applied ${mode}. Full image is preserved with a 4:5 background.`);
+          return;
+        }
+
+        centerImage(state.minFill);
+        setStatus("Crop mode. Image fills the 4:5 frame.");
+      }
+
+      async function enterBoardMode() {
+        state.toolMode = "board";
+        state.renderMode = "solidFill";
+        if (!state.boardItems.length && state.images.length) await createAutoBoard();
+        fileNameEl.textContent = "Product Board";
+        setStatus("Board Mode. Click an item, drag to move, use Item Size to resize.");
+        draw();
+      }
+
+      async function createAutoBoard() {
+        if (!state.images.length) return;
+        setStatus("Building board...");
+        const loaded = [];
+        for (const item of state.images) {
+          const img = await loadImageForExport(item);
+          loaded.push({ name: item.name, img });
+        }
+
+        const n = loaded.length;
+        const cols = Math.ceil(Math.sqrt(n * 0.78));
+        const rows = Math.ceil(n / cols);
+        const cellW = canvas.width / cols;
+        const cellH = canvas.height / rows;
+        const pad = 28;
+
+        state.boardItems = loaded.map((item, index) => {
+          const col = index % cols;
+          const row = Math.floor(index / cols);
+          const maxW = cellW - pad * 2;
+          const maxH = cellH - pad * 2;
+          const scale = Math.min(maxW / item.img.naturalWidth, maxH / item.img.naturalHeight);
+          const w = item.img.naturalWidth * scale;
+          const h = item.img.naturalHeight * scale;
+          return {
+            name: item.name,
+            img: item.img,
+            x: col * cellW + (cellW - w) / 2,
+            y: row * cellH + (cellH - h) / 2,
+            w,
+            h,
+            baseW: w,
+            baseH: h,
+            scale: 1,
+          };
+        });
+        state.selectedBoardIndex = state.boardItems.length ? 0 : -1;
+        state.toolMode = "board";
+        fileNameEl.textContent = "Product Board";
+        syncControls();
+        draw();
+        setStatus(`Auto Board created with ${n} images.`);
+      }
+
+      function hitTestBoardItem(x, y) {
+        for (let i = state.boardItems.length - 1; i >= 0; i -= 1) {
+          const item = state.boardItems[i];
+          if (x >= item.x && x <= item.x + item.w && y >= item.y && y <= item.y + item.h) return i;
+        }
+        return -1;
+      }
+
+      function moveSelectedBoardItem(toFront) {
+        const index = state.selectedBoardIndex;
+        if (index < 0) return;
+        const [item] = state.boardItems.splice(index, 1);
+        if (toFront) {
+          state.boardItems.push(item);
+          state.selectedBoardIndex = state.boardItems.length - 1;
+        } else {
+          state.boardItems.unshift(item);
+          state.selectedBoardIndex = 0;
+        }
+        draw();
+      }
+
+      function applyCropPreset(preset) {
+        if (!state.img) return;
+
+        const iw = state.img.naturalWidth;
+        const ih = state.img.naturalHeight;
+        const sourceRatio = iw / ih;
+        const frameRatio = canvas.width / canvas.height;
+        const isPortrait = sourceRatio < frameRatio;
+        const isWide = sourceRatio > frameRatio * 1.25;
+        const isProductShot = state.images[state.index]?.name.toLowerCase().includes("product");
+
+        let scale = state.minFill;
+        let focusX = 0.5;
+        let focusY = 0.5;
+
+        if (preset === "center") {
+          focusX = 0.5;
+          focusY = 0.5;
+        }
+
+        if (preset === "topBody") {
+          focusX = 0.5;
+          focusY = 0.38;
+        }
+
+        if (preset === "left") {
+          focusX = 0.32;
+          focusY = 0.5;
+        }
+
+        if (preset === "right") {
+          focusX = 0.68;
+          focusY = 0.5;
+        }
+
+        if (preset === "productFit") {
+          scale = Math.max(state.minFit, state.minFill * 0.92);
+          focusX = 0.5;
+          focusY = 0.5;
+        }
+
+        if (preset === "smart") {
+          if (isProductShot) {
+            scale = Math.max(state.minFit, state.minFill * 0.94);
+            focusX = 0.5;
+            focusY = 0.5;
+          } else if (isPortrait) {
+            scale = state.minFill;
+            focusX = 0.5;
+            focusY = 0.42;
+          } else if (isWide) {
+            scale = state.minFill;
+            focusX = 0.5;
+            focusY = 0.48;
+          } else {
+            scale = state.minFill;
+            focusX = 0.5;
+            focusY = 0.45;
+          }
+        }
+
+        state.scale = scale;
+        const w = iw * scale;
+        const h = ih * scale;
+        state.x = canvas.width / 2 - w * focusX;
+        state.y = canvas.height / 2 - h * focusY;
+
+        clampToFrame({ allowPadding: preset === "productFit" });
+        syncControls();
+        draw();
+        saveCurrentCropSettings();
+        setStatus(`Applied ${preset} preset. Adjust by dragging if needed.`);
+      }
+
+      function clampToFrame({ allowPadding = false } = {}) {
+        if (!state.img) return;
+        const w = state.img.naturalWidth * state.scale;
+        const h = state.img.naturalHeight * state.scale;
+
+        if (allowPadding) {
+          if (w <= canvas.width) state.x = (canvas.width - w) / 2;
+          else {
+            if (state.x > 0) state.x = 0;
+            if (state.x + w < canvas.width) state.x = canvas.width - w;
+          }
+
+          if (h <= canvas.height) state.y = (canvas.height - h) / 2;
+          else {
+            if (state.y > 0) state.y = 0;
+            if (state.y + h < canvas.height) state.y = canvas.height - h;
+          }
+          return;
+        }
+
+        if (w < canvas.width || h < canvas.height) {
+          const nextScale = Math.max(state.scale, state.minFill);
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2;
+          state.x = cx - ((cx - state.x) / state.scale) * nextScale;
+          state.y = cy - ((cy - state.y) / state.scale) * nextScale;
+          state.scale = nextScale;
+        }
+
+        const filledW = state.img.naturalWidth * state.scale;
+        const filledH = state.img.naturalHeight * state.scale;
+        if (state.x > 0) state.x = 0;
+        if (state.x + filledW < canvas.width) state.x = canvas.width - filledW;
+        if (state.y > 0) state.y = 0;
+        if (state.y + filledH < canvas.height) state.y = canvas.height - filledH;
+      }
+
+      function ensureFillBeforeExport() {
+        if (state.toolMode === "board") {
+          draw();
+          return;
+        }
+        if (!state.img) return;
+        syncControls();
+        draw();
+        saveCurrentCropSettings();
+      }
+
+      function renderThumbs() {
+        thumbsEl.innerHTML = "";
+        state.images.forEach((item, index) => {
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = `thumb${index === state.index ? " active" : ""}`;
+          card.dataset.index = String(index);
+
+          const image = document.createElement("img");
+          image.alt = "";
+          image.src = item.url;
+          image.loading = "lazy";
+          image.decoding = "async";
+
+          const name = document.createElement("span");
+          name.textContent = item.name;
+
+          card.append(image, name);
+          card.addEventListener("click", () => loadImageAt(index));
+          thumbsEl.appendChild(card);
+        });
+      }
+
+      function updateThumbStates() {
+        thumbsEl.querySelectorAll(".thumb").forEach((card) => {
+          const index = Number(card.dataset.index);
+          card.classList.toggle("active", index === state.index);
+        });
+      }
+
+      function loadImageAt(index) {
+        if (!state.images.length) return;
+        saveCurrentCropSettings();
+        state.toolMode = "crop";
+        state.index = (index + state.images.length) % state.images.length;
+        const item = state.images[state.index];
+        const requestId = ++state.loadRequestId;
+        fileNameEl.textContent = item.name;
+        setStatus("Loading image...");
+        updateThumbStates();
+        loadImageForExport(item).then((img) => {
+          if (requestId !== state.loadRequestId) return;
+          state.img = img;
+          computeScales(img);
+          applySavedCropSettings(state.index);
+          setStatus(`${img.naturalWidth} x ${img.naturalHeight}. Drag to crop, wheel to zoom.`);
+        }).catch(() => {
+          if (requestId === state.loadRequestId) setStatus(`Could not load: ${item.name}`);
+        });
+      }
+
+      function loadFiles(fileList) {
+        state.images.forEach((item) => URL.revokeObjectURL(item.url));
+        state.boardItems = [];
+        state.selectedBoardIndex = -1;
+        state.cropSettings = {};
+        state.toolMode = "crop";
+        state.images = [...fileList]
+          .filter((file) => file.type.startsWith("image/"))
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((file) => ({
+            name: file.webkitRelativePath ? file.webkitRelativePath.split("/").pop() : file.name,
+            url: URL.createObjectURL(file),
+            imagePromise: null,
+          }));
+        renderThumbs();
+        if (state.images.length) loadImageAt(0);
+        else setStatus("No image files found.");
+      }
+
+      function pointerPos(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * (canvas.width / rect.width),
+          y: (event.clientY - rect.top) * (canvas.height / rect.height),
+        };
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        canvas.setPointerCapture(event.pointerId);
+        state.dragging = true;
+        const p = pointerPos(event);
+        if (state.toolMode === "board") {
+          const hit = hitTestBoardItem(p.x, p.y);
+          state.selectedBoardIndex = hit;
+          const item = hit >= 0 ? state.boardItems[hit] : null;
+          state.dragStart = item ? { px: p.x, py: p.y, x: item.x, y: item.y } : null;
+          syncControls();
+          draw();
+          return;
+        }
+        state.dragStart = { px: p.x, py: p.y, x: state.x, y: state.y };
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (!state.dragging || !state.dragStart) return;
+        const p = pointerPos(event);
+        if (state.toolMode === "board") {
+          const item = state.boardItems[state.selectedBoardIndex];
+          if (!item) return;
+          item.x = state.dragStart.x + (p.x - state.dragStart.px);
+          item.y = state.dragStart.y + (p.y - state.dragStart.py);
+          draw();
+          return;
+        }
+        state.x = state.dragStart.x + (p.x - state.dragStart.px);
+        state.y = state.dragStart.y + (p.y - state.dragStart.py);
+        syncControls();
+        draw();
+      });
+
+      canvas.addEventListener("pointerup", () => {
+        state.dragging = false;
+        saveCurrentCropSettings();
+      });
+
+      canvas.addEventListener("wheel", (event) => {
+        if (state.toolMode === "board") {
+          const item = state.boardItems[state.selectedBoardIndex];
+          if (!item) return;
+          event.preventDefault();
+          const nextScale = Math.min(2.5, Math.max(0.2, item.scale * (event.deltaY > 0 ? 0.94 : 1.06)));
+          const cx = item.x + item.w / 2;
+          const cy = item.y + item.h / 2;
+          item.scale = nextScale;
+          item.w = item.baseW * nextScale;
+          item.h = item.baseH * nextScale;
+          item.x = cx - item.w / 2;
+          item.y = cy - item.h / 2;
+          syncControls();
+          draw();
+          return;
+        }
+        if (!state.img) return;
+        event.preventDefault();
+        const p = pointerPos(event);
+        const oldScale = state.scale;
+        const nextScale = Math.min(Number(zoomInput.max), Math.max(Number(zoomInput.min), oldScale * (event.deltaY > 0 ? 0.94 : 1.06)));
+        state.x = p.x - ((p.x - state.x) / oldScale) * nextScale;
+        state.y = p.y - ((p.y - state.y) / oldScale) * nextScale;
+        state.scale = nextScale;
+        syncControls();
+        draw();
+        saveCurrentCropSettings();
+      }, { passive: false });
+
+      zoomInput.addEventListener("input", () => {
+        if (state.toolMode === "board") return;
+        if (!state.img) return;
+        const oldScale = state.scale;
+        const nextScale = Number(zoomInput.value);
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 2;
+        state.x = cx - ((cx - state.x) / oldScale) * nextScale;
+        state.y = cy - ((cy - state.y) / oldScale) * nextScale;
+        state.scale = nextScale;
+        draw();
+        saveCurrentCropSettings();
+      });
+
+      xInput.addEventListener("input", () => { state.x = Number(xInput.value); draw(); saveCurrentCropSettings(); });
+      yInput.addEventListener("input", () => { state.y = Number(yInput.value); draw(); saveCurrentCropSettings(); });
+      fillColorInput.addEventListener("input", () => { draw(); saveCurrentCropSettings(); });
+      itemSizeInput.addEventListener("input", () => {
+        if (state.toolMode !== "board") return;
+        const item = state.boardItems[state.selectedBoardIndex];
+        if (!item) return;
+        const cx = item.x + item.w / 2;
+        const cy = item.y + item.h / 2;
+        item.scale = Number(itemSizeInput.value);
+        item.w = item.baseW * item.scale;
+        item.h = item.baseH * item.scale;
+        item.x = cx - item.w / 2;
+        item.y = cy - item.h / 2;
+        draw();
+      });
+      document.querySelector("#fit").addEventListener("click", () => {
+        if (!state.img) return;
+        state.renderMode = "solidFill";
+        centerImage(state.minFit);
+      });
+      document.querySelector("#fill").addEventListener("click", () => {
+        if (!state.img) return;
+        state.renderMode = "crop";
+        centerImage(state.minFill);
+      });
+      document.querySelector("#smartCrop").addEventListener("click", () => applyCropPreset("smart"));
+      document.querySelector("#centerCrop").addEventListener("click", () => applyCropPreset("center"));
+      document.querySelector("#topBodyCrop").addEventListener("click", () => applyCropPreset("topBody"));
+      document.querySelector("#productFit").addEventListener("click", () => applyCropPreset("productFit"));
+      document.querySelector("#leftFocus").addEventListener("click", () => applyCropPreset("left"));
+      document.querySelector("#rightFocus").addEventListener("click", () => applyCropPreset("right"));
+      document.querySelector("#blurFill").addEventListener("click", () => applyRenderMode("blurFill"));
+      document.querySelector("#solidFill").addEventListener("click", () => applyRenderMode("solidFill"));
+      document.querySelector("#cropMode").addEventListener("click", () => applyRenderMode("crop"));
+      document.querySelector("#boardMode").addEventListener("click", enterBoardMode);
+      document.querySelector("#autoBoard").addEventListener("click", createAutoBoard);
+      document.querySelector("#boardBringFront").addEventListener("click", () => moveSelectedBoardItem(true));
+      document.querySelector("#boardSendBack").addEventListener("click", () => moveSelectedBoardItem(false));
+      toggleControlsButton.addEventListener("click", () => {
+        const isOpen = controlsPanel.classList.toggle("open");
+        toggleControlsButton.textContent = isOpen ? "Hide Adjust" : "Adjust";
+      });
+      document.querySelector("#prev").addEventListener("click", () => loadImageAt(state.index - 1));
+      document.querySelector("#next").addEventListener("click", () => loadImageAt(state.index + 1));
+      document.querySelector("#files").addEventListener("change", (event) => loadFiles(event.target.files));
+      document.querySelector("#folder").addEventListener("change", (event) => loadFiles(event.target.files));
+
+      function currentFilename(prefixIndex = true) {
+        if (state.toolMode === "board") return "product-board-4x5.jpg";
+        const base = state.images[state.index].name.replace(/\.[^.]+$/, "");
+        return `${prefixIndex ? String(state.index + 1).padStart(2, "0") + "-" : ""}${base}-4x5.jpg`;
+      }
+
+      function canvasToBlob(sourceCanvas) {
+        return new Promise((resolve) => sourceCanvas.toBlob(resolve, "image/jpeg", EXPORT_QUALITY));
+      }
+
+      function makeExportCanvas() {
+        const exportCanvas = document.createElement("canvas");
+        exportCanvas.width = canvas.width * EXPORT_SCALE;
+        exportCanvas.height = canvas.height * EXPORT_SCALE;
+        return exportCanvas;
+      }
+
+      function drawExportImage(targetCanvas, img, settings, renderMode = "crop") {
+        const targetCtx = targetCanvas.getContext("2d");
+        const ratio = targetCanvas.width / canvas.width;
+        const exportSettings = normalizeExportSettings(img, settings, renderMode);
+        targetCtx.fillStyle = renderMode === "solidFill" ? fillColorInput.value : "#fff";
+        targetCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+        if (renderMode === "blurFill") {
+          const bgScale = Math.max(targetCanvas.width / img.naturalWidth, targetCanvas.height / img.naturalHeight);
+          const bgW = img.naturalWidth * bgScale;
+          const bgH = img.naturalHeight * bgScale;
+          const bgX = (targetCanvas.width - bgW) / 2;
+          const bgY = (targetCanvas.height - bgH) / 2;
+          targetCtx.save();
+          targetCtx.filter = `blur(${28 * ratio}px)`;
+          targetCtx.drawImage(img, bgX - 36 * ratio, bgY - 36 * ratio, bgW + 72 * ratio, bgH + 72 * ratio);
+          targetCtx.restore();
+          targetCtx.fillStyle = "rgba(255,255,255,0.18)";
+          targetCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+        }
+
+        targetCtx.drawImage(
+          img,
+          exportSettings.x * ratio,
+          exportSettings.y * ratio,
+          img.naturalWidth * exportSettings.scale * ratio,
+          img.naturalHeight * exportSettings.scale * ratio
+        );
+      }
+
+      function normalizeExportSettings(img, settings, renderMode) {
+        const next = { ...settings };
+        if (renderMode !== "crop") return next;
+
+        const minFill = Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+        if (next.scale < minFill) {
+          const oldScale = next.scale;
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2;
+          next.scale = minFill;
+          next.x = cx - ((cx - next.x) / oldScale) * next.scale;
+          next.y = cy - ((cy - next.y) / oldScale) * next.scale;
+        }
+
+        const w = img.naturalWidth * next.scale;
+        const h = img.naturalHeight * next.scale;
+        if (next.x > 0) next.x = 0;
+        if (next.x + w < canvas.width) next.x = canvas.width - w;
+        if (next.y > 0) next.y = 0;
+        if (next.y + h < canvas.height) next.y = canvas.height - h;
+        return next;
+      }
+
+      function defaultCropSettings(img, mode) {
+        const scale = mode === "fit"
+          ? Math.min(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight)
+          : Math.max(canvas.width / img.naturalWidth, canvas.height / img.naturalHeight);
+        return {
+          x: (canvas.width - img.naturalWidth * scale) / 2,
+          y: (canvas.height - img.naturalHeight * scale) / 2,
+          scale,
+          renderMode: mode === "fit" ? "solidFill" : "crop",
+        };
+      }
+
+      function currentBlob() {
+        if (state.toolMode === "board") return canvasToBlob(canvas);
+        saveCurrentCropSettings();
+        const exportCanvas = makeExportCanvas();
+        drawExportImage(exportCanvas, state.img, {
+          x: state.x,
+          y: state.y,
+          scale: state.scale,
+        }, visibleRenderMode());
+        return canvasToBlob(exportCanvas);
+      }
+
+      async function saveCurrentAs() {
+        if (!state.img) return;
+        ensureFillBeforeExport();
+        const filename = currentFilename(true);
+        const blob = await currentBlob();
+
+        if (window.showSaveFilePicker) {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            types: [{ description: "JPEG image", accept: { "image/jpeg": [".jpg", ".jpeg"] } }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          setStatus(`Saved: ${filename}`);
+          return;
+        }
+
+        downloadBlob(filename, blob);
+        setStatus(`Downloaded: ${filename}. Browser did not allow folder picker.`);
+      }
+
+      function downloadBlob(filename, blob) {
+        const link = document.createElement("a");
+        link.download = filename;
+        link.href = URL.createObjectURL(blob);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+
+      async function downloadCurrent(prefixIndex = true) {
+        ensureFillBeforeExport();
+        const filename = currentFilename(prefixIndex);
+        const blob = await currentBlob();
+        downloadBlob(filename, blob);
+        setStatus(`Downloaded: ${filename}`);
+      }
+
+      function loadImageForExport(item) {
+        if (item.imagePromise) return item.imagePromise;
+        item.imagePromise = new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = () => {
+            item.imagePromise = null;
+            reject(new Error(`Could not load ${item.name}`));
+          };
+          img.src = item.url;
+        });
+        return item.imagePromise;
+      }
+
+      function imageToFitBlob(img) {
+        const exportCanvas = makeExportCanvas();
+        drawExportImage(exportCanvas, img, defaultCropSettings(img, "fit"), "solidFill");
+        return canvasToBlob(exportCanvas);
+      }
+
+      function imageToCropBlob(img, index) {
+        const exportCanvas = makeExportCanvas();
+        const settings = state.cropSettings[imageKey(index)] || defaultCropSettings(img, "crop");
+        drawExportImage(exportCanvas, img, settings, settings.renderMode || "crop");
+        return canvasToBlob(exportCanvas);
+      }
+
+      const crcTable = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i += 1) {
+          let c = i;
+          for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i += 1) {
+          crc = crcTable[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function writeUint16(view, offset, value) {
+        view.setUint16(offset, value, true);
+      }
+
+      function writeUint32(view, offset, value) {
+        view.setUint32(offset, value >>> 0, true);
+      }
+
+      function dosDateTime(date = new Date()) {
+        const time = (date.getHours() << 11) | (date.getMinutes() << 5) | Math.floor(date.getSeconds() / 2);
+        const day = date.getDate();
+        const month = date.getMonth() + 1;
+        const year = Math.max(1980, date.getFullYear()) - 1980;
+        return { date: (year << 9) | (month << 5) | day, time };
+      }
+
+      function concatBytes(parts) {
+        const total = parts.reduce((sum, part) => sum + part.length, 0);
+        const out = new Uint8Array(total);
+        let offset = 0;
+        for (const part of parts) {
+          out.set(part, offset);
+          offset += part.length;
+        }
+        return out;
+      }
+
+      async function makeZip(files) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+        const stamp = dosDateTime();
+
+        for (const file of files) {
+          const nameBytes = encoder.encode(file.name);
+          const data = new Uint8Array(await file.blob.arrayBuffer());
+          const crc = crc32(data);
+
+          const local = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(local.buffer);
+          writeUint32(lv, 0, 0x04034b50);
+          writeUint16(lv, 4, 20);
+          writeUint16(lv, 6, 0);
+          writeUint16(lv, 8, 0);
+          writeUint16(lv, 10, stamp.time);
+          writeUint16(lv, 12, stamp.date);
+          writeUint32(lv, 14, crc);
+          writeUint32(lv, 18, data.length);
+          writeUint32(lv, 22, data.length);
+          writeUint16(lv, 26, nameBytes.length);
+          writeUint16(lv, 28, 0);
+          local.set(nameBytes, 30);
+          localParts.push(local, data);
+
+          const central = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(central.buffer);
+          writeUint32(cv, 0, 0x02014b50);
+          writeUint16(cv, 4, 20);
+          writeUint16(cv, 6, 20);
+          writeUint16(cv, 8, 0);
+          writeUint16(cv, 10, 0);
+          writeUint16(cv, 12, stamp.time);
+          writeUint16(cv, 14, stamp.date);
+          writeUint32(cv, 16, crc);
+          writeUint32(cv, 20, data.length);
+          writeUint32(cv, 24, data.length);
+          writeUint16(cv, 28, nameBytes.length);
+          writeUint16(cv, 30, 0);
+          writeUint16(cv, 32, 0);
+          writeUint16(cv, 34, 0);
+          writeUint16(cv, 36, 0);
+          writeUint32(cv, 38, 0);
+          writeUint32(cv, 42, offset);
+          central.set(nameBytes, 46);
+          centralParts.push(central);
+
+          offset += local.length + data.length;
+        }
+
+        const central = concatBytes(centralParts);
+        const end = new Uint8Array(22);
+        const ev = new DataView(end.buffer);
+        writeUint32(ev, 0, 0x06054b50);
+        writeUint16(ev, 4, 0);
+        writeUint16(ev, 6, 0);
+        writeUint16(ev, 8, files.length);
+        writeUint16(ev, 10, files.length);
+        writeUint32(ev, 12, central.length);
+        writeUint32(ev, 16, offset);
+        writeUint16(ev, 20, 0);
+
+        return new Blob([concatBytes(localParts), central, end], { type: "application/zip" });
+      }
+
+      document.querySelector("#saveAs").addEventListener("click", async () => {
+        try {
+          await saveCurrentAs();
+        } catch (error) {
+          if (error.name !== "AbortError") setStatus(`Save failed: ${error.message}`);
+        }
+      });
+
+      document.querySelector("#export").addEventListener("click", () => {
+        if (state.img) downloadCurrent(true);
+      });
+
+      document.querySelector("#saveAll").addEventListener("click", async () => {
+        if (!state.images.length) return;
+        saveCurrentCropSettings();
+        if (!window.showDirectoryPicker) {
+          setStatus("This browser does not allow folder picker here. Use Download All Fit instead.");
+          return;
+        }
+
+        try {
+          const dir = await window.showDirectoryPicker();
+          const originalIndex = state.index;
+          for (let i = 0; i < state.images.length; i += 1) {
+            state.index = i;
+            const item = state.images[i];
+            const img = await loadImageForExport(item);
+            const filename = `${String(i + 1).padStart(2, "0")}-${item.name.replace(/\.[^.]+$/, "")}-4x5.jpg`;
+            const handle = await dir.getFileHandle(filename, { create: true });
+            const writable = await handle.createWritable();
+            await writable.write(await imageToFitBlob(img));
+            await writable.close();
+          }
+          state.index = originalIndex;
+          loadImageAt(originalIndex);
+          setStatus("Saved all images to selected folder.");
+        } catch (error) {
+          if (error.name !== "AbortError") setStatus(`Save all failed: ${error.message}`);
+        }
+      });
+
+      async function saveAllToDirectory(mode) {
+        if (!state.images.length) return;
+        saveCurrentCropSettings();
+        if (!window.showDirectoryPicker) {
+          setStatus(`This browser does not allow folder picker here. Use Download All ${mode === "crop" ? "Crop" : "Fit"} ZIP instead.`);
+          return;
+        }
+
+        try {
+          const dir = await window.showDirectoryPicker();
+          const originalIndex = state.index;
+          for (let i = 0; i < state.images.length; i += 1) {
+            state.index = i;
+            const item = state.images[i];
+            setStatus(`Saving ${mode} ${i + 1}/${state.images.length}: ${item.name}`);
+            const img = await loadImageForExport(item);
+            const filename = `${String(i + 1).padStart(2, "0")}-${item.name.replace(/\.[^.]+$/, "")}-4x5.jpg`;
+            const handle = await dir.getFileHandle(filename, { create: true });
+            const writable = await handle.createWritable();
+            await writable.write(mode === "crop" ? await imageToCropBlob(img, i) : await imageToFitBlob(img));
+            await writable.close();
+          }
+          state.index = originalIndex;
+          loadImageAt(originalIndex);
+          setStatus(`Saved all ${mode} images to selected folder.`);
+        } catch (error) {
+          if (error.name !== "AbortError") setStatus(`Save all ${mode} failed: ${error.message}`);
+        }
+      }
+
+      async function downloadAllZip(mode) {
+        if (!state.images.length) return;
+        saveCurrentCropSettings();
+        const originalIndex = state.index;
+        const files = [];
+        for (let i = 0; i < state.images.length; i += 1) {
+          state.index = i;
+          const item = state.images[i];
+          setStatus(`Preparing ${mode} ZIP ${i + 1}/${state.images.length}: ${item.name}`);
+          const img = await loadImageForExport(item);
+          const filename = `${String(i + 1).padStart(2, "0")}-${item.name.replace(/\.[^.]+$/, "")}-4x5.jpg`;
+          files.push({ name: filename, blob: mode === "crop" ? await imageToCropBlob(img, i) : await imageToFitBlob(img) });
+        }
+        state.index = originalIndex;
+        loadImageAt(originalIndex);
+        setStatus("Building ZIP...");
+        const zip = await makeZip(files);
+        downloadBlob(`cityboy-4x5-${mode}-exports.zip`, zip);
+        setStatus(`Downloaded ${mode} ZIP with ${files.length} images.`);
+      }
+
+      document.querySelector("#saveAllCrop").addEventListener("click", () => saveAllToDirectory("crop"));
+
+      document.querySelector("#exportAll").addEventListener("click", async () => {
+        await downloadAllZip("fit");
+      });
+
+      document.querySelector("#exportAllCrop").addEventListener("click", async () => {
+        await downloadAllZip("crop");
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "ArrowRight") loadImageAt(state.index + 1);
+        if (event.key === "ArrowLeft") loadImageAt(state.index - 1);
+        if (event.key.toLowerCase() === "f" && state.img) {
+          state.renderMode = "solidFill";
+          centerImage(state.minFit);
+        }
+        if (event.key.toLowerCase() === "c" && state.img) {
+          state.renderMode = "crop";
+          centerImage(state.minFill);
+        }
+      });
+
+      drawBlank();
+    </script>
+  </body>
+</html>
