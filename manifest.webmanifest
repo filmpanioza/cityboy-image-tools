@@ -9,6 +9,12 @@
   "theme_color": "#f4f1eb",
   "icons": [
     {
+      "src": "./apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
       "src": "./cityboy-tools-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",

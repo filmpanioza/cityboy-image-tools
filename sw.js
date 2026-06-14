@@ -1,9 +1,10 @@
-const CACHE_NAME = "cityboy-image-tools-v1";
+const CACHE_NAME = "cityboy-image-tools-v2";
 const APP_FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./cityboy-tools-icon.svg",
+  "./apple-touch-icon.png",
   "./cityboy-crop-tool/cityboy-crop-tool.html",
   "./cityboy-grid-tool/cityboy-grid-tool.html"
 ];
